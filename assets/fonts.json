@@ -1,0 +1,177 @@
+{
+  "source": {
+    "wiki": "《鸣潮百科》灰机wiki",
+    "collab_org": "《鸣潮百科》协作组",
+    "collab_github": "https://github.com/WuWaPedia/",
+    "skill_repo": "https://github.com/WuWaPedia/WuWaFontOCR-skill",
+    "sister_project": "WuWaFontOCR-skill 是 WuWaFontConverter 的姊妹项目（同为《鸣潮百科》协作组作品）",
+    "home": "https://wuwa.huijiwiki.com/",
+    "mapping_page": "https://wuwa.huijiwiki.com/p/830",
+    "mapping_page_name": "文字对照表",
+    "converter_page": "https://wuwa.huijiwiki.com/p/13817",
+    "converter_page_name": "文字转换器",
+    "converter_repo": "https://github.com/WuWaPedia/WuWaFontConverter",
+    "converter_repo_mirror": "https://gitee.com/fisher4124/WuWaFontConverter",
+    "converter_backup": "https://wuwapedia.github.io/WuWaFontConverter/",
+    "category_page": "https://wuwa.huijiwiki.com/p/1382",
+    "note": "文字的对照关系（现实文字 → 鸣潮字形）来自《鸣潮百科》灰机wiki 的「文字对照表」与「文字转换器」；本 skill（WuWaFontOCR-skill，是 WuWaFontConverter 的姊妹项目，同为《鸣潮百科》协作组作品）的离线版转换器、字体文件与字体包来自 WuWaFontConverter。基于这些公开字体文件做字形模板识别（逆向：鸣潮字形 → 现实文字）与正向生成（现实文字 → 鸣潮字形）。"
+  },
+  "not_mapped": [
+    {"name": "瑝珑文字", "note": "主要使用在瑝珑各地区及相关共鸣者，字形类似汉字，书写重复度过高，可能没有实际意义，暂无对照关系。"},
+    {"name": "稷廷文字", "note": "主要使用在稷廷相关场景与物件上，书写重复度过高，可能没有实际意义，暂无对照关系。"},
+    {"name": "隧者 / 隧群 / 辛吉勒姆机体文字", "note": "可能与漂泊者母星有关，书写重复度过高，可能没有实际意义，暂无对照关系。"},
+    {"name": "几何方块文字", "note": "七丘、拉海洛各处使用，书写重复度极高，没有实际意义，暂无对照关系。"},
+    {"name": "苇原文字", "note": "主要使用在穗波市与夜之城，字形与七丘文字类似，很可能存在对照关系，但目前没有读出有实际意义的单词，暂无可靠对照。"}
+  ],
+  "font_pack": {
+    "path": "D:\\DOWN\\鸣潮字体包.zip",
+    "fonts": [
+      "SolarisUniversal索拉里斯通用体.ttf",
+      "Ragunna拉古那花体.ttf",
+      "Septimont七丘文字.ttf",
+      "Lahai-Roi拉海洛文字.ttf",
+      "Federation联邦文字.ttf",
+      "DigitalTube鸣潮数码管.ttf",
+      "OldFont鸣潮旧体.ttf"
+    ]
+  },
+  "fonts": [
+    {
+      "id": "solaris",
+      "name": "索拉里斯通用体",
+      "en": "WuWa Solaris Universal",
+      "file": "SolarisUniversal索拉里斯通用体.ttf",
+      "wiki_class": "font-Solaris",
+      "wiki_section": "索拉里斯通用体",
+      "wiki_desc": "索拉里斯星球通用的文字。此类文字最早见于今州。",
+      "wiki_charset": "A–Z、, . : ; / ( ) [ ]（35 字符）",
+      "keep_case": false,
+      "canon_chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZ,.:;/()[]",
+      "font_only_chars": "0123456789",
+      "exclude": [],
+      "overrides": {},
+      "variants": {},
+      "notes": [
+        "《鸣潮百科》文字对照表注明：在部分文本中，句号“.”被写为“A”的字形（原因不明），例如潮汐任务第三章·幕间「我们选择天空」中洛瑟菈记忆宫殿的文本。逐字转写时应如实输出 A，并结合上下文判断是否为句号。",
+        "字体文件里 0–9 渲染为普通数字字形（用于排版补位），不在《鸣潮百科》对照表的 35 字符之内。"
+      ]
+    },
+    {
+      "id": "ragunna",
+      "name": "拉古那花体",
+      "en": "WuWa Ragunna Decorated",
+      "file": "Ragunna拉古那花体.ttf",
+      "wiki_class": "font-Ragunna",
+      "wiki_section": "拉古那花体",
+      "wiki_desc": "黎那汐塔地区通用的文字，不局限于拉古那。H 有两种写法。",
+      "wiki_charset": "A–Z，其中 H 有两种写法（27 字符）",
+      "keep_case": false,
+      "canon_chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "font_only_chars": "",
+      "exclude": [],
+      "overrides": {"h": "H"},
+      "variants": {"h": "H2"},
+      "notes": [
+        "H 有两种写法：大写 H 与单独的小写 h 字形；两者对应的现实文字都是 H。"
+      ]
+    },
+    {
+      "id": "septimont",
+      "name": "七丘文字",
+      "en": "WuWa Septimont Digital",
+      "file": "Septimont七丘文字.ttf",
+      "wiki_class": "font-Septimont",
+      "wiki_section": "七丘文字",
+      "wiki_desc": "七丘地区所使用的文字。游戏中未出现七丘文字的 J、Z 写法。",
+      "wiki_charset": "A–Z 除去 J、Z（24 字符）",
+      "keep_case": false,
+      "canon_chars": "ABCDEFGHIKLMNOPQRSTUVWXY",
+      "font_only_chars": "",
+      "exclude": ["J", "j", "Z", "z"],
+      "overrides": {},
+      "variants": {},
+      "notes": [
+        "字体文件中 J、Z 的字形与拉古那花体的 J、Z 完全相同，是占位字形；《鸣潮百科》明确说明游戏中未出现七丘文字的 J、Z 写法，因此不参与识别。",
+        "若截图中出现与拉古那花体 J/Z 相同的字形，应判定为拉古那花体而不是七丘文字。"
+      ]
+    },
+    {
+      "id": "lahai-roi",
+      "name": "拉海洛文字",
+      "en": "WuWa Lahai-Roi Regular",
+      "file": "Lahai-Roi拉海洛文字.ttf",
+      "wiki_class": "font-LahaiRoi",
+      "wiki_section": "拉海洛文字",
+      "wiki_desc": "拉海洛地区所使用的文字。有部分希腊字母和数学符号（偏微分符号 ∂）的对照关系。",
+      "wiki_charset": "0–9、A–Z、% .、Δ Θ Μ Π Σ Φ Ψ、∂、𝑋（数学变量 x，共 47 字符）",
+      "keep_case": false,
+      "canon_chars": "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ%.ΔΘΜΠΣΦΨ∂𝑋",
+      "font_only_chars": "",
+      "exclude": ["Δ", "Θ", "Μ", "Π", "Σ", "Φ", "Ψ", "𝑋"],
+      "overrides": {"δ": "Δ", "θ": "Θ", "μ": "Μ", "π": "Π", "σ": "Σ", "φ": "Φ", "ψ": "Ψ", "𝑥": "𝑋"},
+      "variants": {"𝑥": "数学变量x"},
+      "notes": [
+        "X 有两种写法：拉丁字母 X（大写 X / 小写 x 同形）与数学变量 𝑥（字体中对应字符 𝑋/𝑥，《鸣潮百科》对照表最后一格）。两者字形不同，输出时数学变量写作 𝑋 以区分。",
+        "字体中小写希腊字母 δ θ μ π σ φ ψ 与大写同形，统一输出大写。"
+      ]
+    },
+    {
+      "id": "federation",
+      "name": "联邦文字",
+      "en": "WuWa Federation",
+      "file": "Federation联邦文字.ttf",
+      "wiki_class": "font-Federation",
+      "wiki_section": "联邦文字",
+      "wiki_desc": "新联邦及旧联邦所使用的文字。3.8 版本前瞻直播中出现了莉莉的手写联邦字体。",
+      "wiki_charset": "A–Z、句点 .（27 字符）",
+      "keep_case": false,
+      "canon_chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZ.",
+      "font_only_chars": "0123456789",
+      "exclude": [],
+      "overrides": {},
+      "variants": {},
+      "notes": [
+        "《鸣潮百科》对照表只列 A–Z 与句点 .；字体文件中 0–9 渲染为普通数字字形（排版补位），不在对照表内。"
+      ]
+    },
+    {
+      "id": "digitaltube",
+      "name": "鸣潮数码管",
+      "en": "WuWa Digital Tube",
+      "file": "DigitalTube鸣潮数码管.ttf",
+      "wiki_class": "font-DigitalTube",
+      "wiki_section": "鸣潮数码管",
+      "wiki_desc": "《鸣潮》数码管字体。只有数字，用于装饰以及前瞻直播的倒计时。",
+      "wiki_charset": "0–9（10 字符）",
+      "keep_case": false,
+      "canon_chars": "0123456789",
+      "font_only_chars": "",
+      "exclude": [],
+      "overrides": {},
+      "variants": {},
+      "notes": [
+        "仅数字 0–9，笔画为分段式（类似七段数码管）。6 与 8、5 与 6 等字形相近，必须看逐段差异。"
+      ]
+    },
+    {
+      "id": "oldfont",
+      "name": "鸣潮旧体",
+      "en": "WW Old Font",
+      "file": "OldFont鸣潮旧体.ttf",
+      "wiki_class": "font-OldFont",
+      "wiki_section": "鸣潮旧体",
+      "wiki_desc": "《鸣潮》内测期间使用的文字。当前游戏版本中，无音区、讨伐强敌等场景仍然使用了此种文字。",
+      "wiki_charset": "A–Z 及少量标点（字体含 \" ' , - . :）",
+      "keep_case": false,
+      "canon_chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZ\"',-.:",
+      "font_only_chars": "",
+      "exclude": [],
+      "overrides": {},
+      "variants": {},
+      "notes": [
+        "《鸣潮百科》说明当前游戏版本中无音区、讨伐强敌等场景仍在使用旧体文字（示例：WUTHERINGWAVES 意为 WutheringWaves）。",
+        "小写字母与大写字母字形完全相同。"
+      ]
+    }
+  ]
+}

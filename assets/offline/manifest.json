@@ -1,0 +1,185 @@
+{
+ "version": 1,
+ "generated_at": "2026-12-19T22:26:21+08:00",
+ "mode": "offline",
+ "sources": {
+  "wiki_collab_org": "《鸣潮百科》协作组",
+  "wiki_collab_github": "https://github.com/WuWaPedia/",
+  "skill_repo": "https://github.com/WuWaPedia/WuWaFontOCR-skill",
+  "sister_project": "WuWaFontOCR-skill 是 WuWaFontConverter 的姊妹项目（同为《鸣潮百科》协作组作品）",
+  "repo_github": "https://github.com/WuWaPedia/WuWaFontConverter",
+  "repo_gitee": "https://gitee.com/fisher4124/WuWaFontConverter",
+  "online_github_pages": "https://wuwapedia.github.io/WuWaFontConverter/",
+  "wiki_mapping_table": "https://wuwa.huijiwiki.com/p/830",
+  "wiki_converter": "https://wuwa.huijiwiki.com/p/13817",
+  "wiki_font_category": "https://wuwa.huijiwiki.com/p/1382"
+ },
+ "offline_html": {
+  "path": "assets/offline/鸣潮文字转换器_离线版.html",
+  "bytes": 194574,
+  "sha256": "fb3acb0bc3154e8e7ad25fd1a4c7409df847cb43eb397873f2f75f31229a449a",
+  "title": "鸣潮文字转换器（离线版，单文件，字体内嵌）"
+ },
+ "fonts": [
+  {
+   "id": "solaris",
+   "name": "索拉里斯通用体",
+   "en": "WuWa Solaris Universal",
+   "file": "SolarisUniversal索拉里斯通用体.ttf",
+   "path": "assets/fonts/SolarisUniversal索拉里斯通用体.ttf",
+   "bytes": 16484,
+   "sha256": "dbf0864734cf3036667fff912ad3ecaccbd7c737fd6f49b54dde55cd688a46a0",
+   "installed_name": "WuWa Solaris"
+  },
+  {
+   "id": "ragunna",
+   "name": "拉古那花体",
+   "en": "WuWa Ragunna Decorated",
+   "file": "Ragunna拉古那花体.ttf",
+   "path": "assets/fonts/Ragunna拉古那花体.ttf",
+   "bytes": 16748,
+   "sha256": "0ef8c280b15c540cbc66ebcbfbd4df1e7667d0086ae0f2117586231511a85164",
+   "installed_name": "WuWa Ragunna"
+  },
+  {
+   "id": "septimont",
+   "name": "七丘文字",
+   "en": "WuWa Septimont Digital",
+   "file": "Septimont七丘文字.ttf",
+   "path": "assets/fonts/Septimont七丘文字.ttf",
+   "bytes": 15532,
+   "sha256": "8cd34328f51bbfb780f60eac56baf3aa23c4925905948de7c82e695ce5f03551",
+   "installed_name": "WuWa Septimont"
+  },
+  {
+   "id": "lahai-roi",
+   "name": "拉海洛文字",
+   "en": "WuWa Lahai-Roi Regular",
+   "file": "Lahai-Roi拉海洛文字.ttf",
+   "path": "assets/fonts/Lahai-Roi拉海洛文字.ttf",
+   "bytes": 19956,
+   "sha256": "495aaef775c207082ac6c0b43da5a0f8c4765adcd68b684740e3c1ceee019d92",
+   "installed_name": "WuWa LahaiRoi"
+  },
+  {
+   "id": "federation",
+   "name": "联邦文字",
+   "en": "WuWa Federation",
+   "file": "Federation联邦文字.ttf",
+   "path": "assets/fonts/Federation联邦文字.ttf",
+   "bytes": 12980,
+   "sha256": "deb578f3e26936b0b7086a4bdcef0bc17e4ed9950963b495602e7aaa357ca03b",
+   "installed_name": "WuWa Federation"
+  },
+  {
+   "id": "digitaltube",
+   "name": "鸣潮数码管",
+   "en": "WuWa Digital Tube",
+   "file": "DigitalTube鸣潮数码管.ttf",
+   "path": "assets/fonts/DigitalTube鸣潮数码管.ttf",
+   "bytes": 7544,
+   "sha256": "f0ee6d996462af0b904fb9493e699184670bc0d5b54c923c26f3639ba80eb4f8",
+   "installed_name": "WuWa DigitalTube"
+  },
+  {
+   "id": "oldfont",
+   "name": "鸣潮旧体",
+   "en": "WW Old Font",
+   "file": "OldFont鸣潮旧体.ttf",
+   "path": "assets/fonts/OldFont鸣潮旧体.ttf",
+   "bytes": 17720,
+   "sha256": "8a7523302b7176211912b235e7176a61c0a90e33a9d83da14c7909481eb0abd2",
+   "installed_name": "WuWa OldFont"
+  }
+ ],
+ "font_pack": {
+  "path": "assets/offline/鸣潮字体包.zip",
+  "bytes": 138913,
+  "sha256": "dbdd2aca78481d2f074727fe7a7db7b44c43feff9ff8a0e651c827828eb3f673",
+  "entries": [
+   "SolarisUniversal索拉里斯通用体.ttf",
+   "Ragunna拉古那花体.ttf",
+   "Septimont七丘文字.ttf",
+   "Lahai-Roi拉海洛文字.ttf",
+   "Federation联邦文字.ttf",
+   "DigitalTube鸣潮数码管.ttf",
+   "OldFont鸣潮旧体.ttf",
+   "一键安装.bat",
+   "一键卸载.bat",
+   "说明.txt"
+  ]
+ },
+ "table_dir": "assets/offline/对照表",
+ "files": [
+  {
+   "path": "assets/offline/鸣潮字体包.zip",
+   "bytes": 138913,
+   "sha256": "dbdd2aca78481d2f074727fe7a7db7b44c43feff9ff8a0e651c827828eb3f673"
+  },
+  {
+   "path": "assets/offline/鸣潮文字转换器_离线版.html",
+   "bytes": 194574,
+   "sha256": "fb3acb0bc3154e8e7ad25fd1a4c7409df847cb43eb397873f2f75f31229a449a"
+  },
+  {
+   "path": "assets/offline/对照表/全字体预览.png",
+   "bytes": 132532,
+   "sha256": "44f4da4507fe67980565777b96d514ad27c8dc85ced8b19da3a256a54b3b05b8"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_digitaltube_鸣潮数码管_白底.png",
+   "bytes": 75755,
+   "sha256": "0b23f8f1e2a576b764a3cd099527ac6f41d058837b4ff5e65a0a4f370138ff6d"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_federation_联邦文字_白底.png",
+   "bytes": 113024,
+   "sha256": "ee43fd88d4eb536d10db26f0066e1dc3cd1016516a229fea39577a874d31ab49"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_lahai-roi_拉海洛文字_白底.png",
+   "bytes": 171862,
+   "sha256": "a2fc5848d2a4d6b811e1d21927d1cb9d0b2ae2222c6f52f79228df12b746eb4a"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_oldfont_鸣潮旧体_白底.png",
+   "bytes": 143785,
+   "sha256": "e2ce18f15a4025171babcf7d6b20328a4084b1db6718406b972c53ab8367ff03"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_ragunna_拉古那花体_白底.png",
+   "bytes": 162917,
+   "sha256": "64e0ff92e21ac28d626a634a8492e78185f1d2d8b46acd8f273797e52d82e9b1"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_septimont_七丘文字_白底.png",
+   "bytes": 125473,
+   "sha256": "31f997ec1306ae71c74d6183c46a8eca61dadb853cff11c6e88841e51db7e9c8"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_solaris_索拉里斯通用体_白底.png",
+   "bytes": 147752,
+   "sha256": "8cf61309bd77b669595288547d03aa87391e5e8daae03f9be7fddd18aee74777"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_全部_白底.png",
+   "bytes": 590655,
+   "sha256": "6aa691bca46fe6e695b03c54a46c3f8cefbcf4aa6b8e45886586d6c720ac4d32"
+  },
+  {
+   "path": "assets/offline/对照表/对照表_全部_透明.png",
+   "bytes": 481322,
+   "sha256": "2bafd6d5b1138082adaaaae920223853b4c064aa3f2e384b6f28a140871be186"
+  }
+ ],
+ "usage": {
+  "offline_html": "用任意浏览器打开即可离线使用：输入现实文字实时得到鸣潮字形，支持导出 PNG/SVG 与字符对照表；页面自带「安装字体包」按钮。",
+  "font_pack": "解压后双击「一键安装.bat」安装到当前 Windows 用户（重开 Word/PS 生效）；「一键卸载.bat」卸载。",
+  "tables": "对照表图片可直接查看或发给用户；全部白底/透明 PNG、各字体白底 PNG、全字体预览。"
+ },
+ "log": [
+  "离线模式：使用包内自带离线 HTML",
+  "已重建《鸣潮字体包.zip》（10 个文件，138913 字节）",
+  "已导出对照表图片：10 张（D:\\Trae-CN\\temp_20261218_02\\.trae\\skills\\wuwa-font-ocr\\assets\\offline\\对照表）"
+ ]
+}
