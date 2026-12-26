@@ -1,10 +1,10 @@
 # 鸣潮文字OCR · AI Skill（v2.0 · Route 2.5）
 
-为 AI Agent 打造的《鸣潮》文字识别与双向转换 Skill，由 **《[鸣潮百科](https://wuwa.huijiwiki.com/)》协作组** 出品。
+为 AI Agent 打造的《鸣潮》文字识别与双向转换 Skill，由 **《[鸣潮百科](https://wuwa.huijiwiki.com/)》[协作组](https://github.com/WuWaPedia)** 出品。
 
-- **在线网页版（无需 AI / 浏览器本地离线推理）**：[WuWaFontOCR](https://wuwapedia.github.io/WuWaFontOCR/)（仓库：[WuWaPedia/WuWaFontOCR](https://github.com/WuWaPedia/WuWaFontOCR)）
+- **[鸣潮百科](https://wuwa.huijiwiki.com/)**：[文字对照表](https://wuwa.huijiwiki.com/p/830) · [文字转换器](https://wuwa.huijiwiki.com/p/13817) · [文字识别台](https://wuwa.huijiwiki.com/p/39079) · [字体考据](https://wuwa.huijiwiki.com/p/1382)
+- **GitHub Pages**：[WuWaFontOCR](https://wuwapedia.github.io/WuWaFontOCR/)（仓库：[WuWaPedia/WuWaFontOCR](https://github.com/WuWaPedia/WuWaFontOCR)，无需 AI / 浏览器本地离线推理）
 - **文字转换器**：[WuWaFontConverter](https://wuwapedia.github.io/WuWaFontConverter/)（仓库：[WuWaPedia/WuWaFontConverter](https://github.com/WuWaPedia/WuWaFontConverter)）
-- **Wiki 页面**：《[鸣潮百科](https://wuwa.huijiwiki.com/)》[文字对照表](https://wuwa.huijiwiki.com/p/830) · [文字转换器](https://wuwa.huijiwiki.com/p/13817) · [字体考据分类](https://wuwa.huijiwiki.com/p/1382)
 
 ---
 
@@ -22,7 +22,7 @@
 
 ## 支持的 7 套字体
 
-| id | 文字系统 | 英文名 | 对照字符集（《鸣潮百科》对照表） | 备注 |
+| id | 文字系统 | 英文名 | 对照字符集（《[鸣潮百科](https://wuwa.huijiwiki.com/)》[对照表](https://wuwa.huijiwiki.com/p/830)） | 备注 |
 | --- | --- | --- | --- | --- |
 | `solaris` | 索拉里斯通用体 | WuWa Solaris Universal | `A–Z`、`, . : ; / ( ) [ ]`（35） | 最常见；`.` 为双小点；部分文本句号写作 `A` 字形 |
 | `ragunna` | 拉古那花体 | WuWa Ragunna Decorated | `A–Z`（27） | `H` 有大写 `H` 与花体小写 `h` 两种写法 |
@@ -104,3 +104,11 @@ python scripts/wuwa_font.py encode "FEDERATION" --font federation --format both 
 ![示例1](example/uili-1.jpg)
 ![示例2](example/uili-2.jpg)
 ![示例3](example/uili-3.jpg)
+<hr>
+<p align="center">
+  <strong>欢迎关注<a href="https://wuwa.huijiwiki.com/wiki/首页">《鸣潮百科》灰机wiki</a></strong><br>
+  <a href="https://wuwa.huijiwiki.com/wiki/首页">
+    <img src="https://raw.githubusercontent.com/WuWaPedia/.github/refs/heads/main/profile/MCBK-Shurikenmaru.png" alt="鸣潮百科">
+  </a>
+</p>
+<p align="center"><strong>玩家共建的百科全书 · 索拉里斯的<a href="https://wuwa.huijiwiki.com/wiki/分类:杂谈" title="分类:杂谈">杂学</a>中心</strong></p>
