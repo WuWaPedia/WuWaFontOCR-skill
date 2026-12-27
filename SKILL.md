@@ -3,7 +3,7 @@ name: "wuwa-font-ocr"
 description: "识别《鸣潮》截图中的 7 套文字系统（索拉里斯通用体/拉古那花体/七丘文字/拉海洛文字/联邦文字/数码管/旧体）并转写为现实文字（内置 Route 2.5 轻量 ONNX 字体路由器 + 专精识别器，输出校准字符格网 Top-3 候选与 wuwa_prob，支持倾斜/透视、微缩字与游戏 HUD 过滤）；也支持正向生成鸣潮字形与离线资源调用。用户发《鸣潮》文字截图求翻译、或要求正向生成鸣潮文字时调用。"
 ---
 
-# 《鸣潮》文字识别与双向转换（wuwa-font-ocr v2.0 · Route 2.5）
+# 《鸣潮》文字识别与双向转换（wuwa-font-ocr v2.0.1 · Route 2.5）
 
 支持 7 套《鸣潮百科》文字：`solaris`（索拉里斯通用体）、`ragunna`（拉古那花体）、`septimont`（七丘文字）、`lahai-roi`（拉海洛文字）、`federation`（联邦文字）、`digitaltube`（鸣潮数码管）、`oldfont`（鸣潮旧体）。
 
@@ -31,7 +31,7 @@ python "<skill目录>/scripts/route2_ocr.py" decode "<IMAGE>" --out "<OUT_DIR>" 
 常用参数：
 - `--font auto|solaris|ragunna|septimont|lahai-roi|federation|digitaltube|oldfont`
 - `--detect auto|ocr|none`（手动裁净的水平单行图可用 `none`）
-- `--filter-ui auto|off`、`--font-vote auto|off`、`--micro-text auto|on|off`、`--save-debug`
+- `--filter-ui auto|off`、`--font-vote auto|off`、`--micro-text auto|on|off`、`--split-paragraphs auto|on|off`、`--save-debug`（自动兼容竖排正立灯牌与 ±90° 旋转竖字）
 
 stdout 直接输出每行字体判定、`wuwa_prob`、`raw_text` 与低置信位 `Top-3` 候选（如 `pos4:[G:0.54/J:0.41/I:0.03]`），完整字符格网（Character Lattice）见 `<OUT_DIR>/report.json`。
 

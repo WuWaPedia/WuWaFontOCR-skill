@@ -1,4 +1,4 @@
-# 鸣潮文字OCR · AI Skill（v2.0 · Route 2.5）
+# 鸣潮文字OCR · AI Skill（v2.0.1 · Route 2.5）
 
 为 AI Agent 打造的《鸣潮》文字识别与双向转换 Skill，由 **《[鸣潮百科](https://wuwa.huijiwiki.com/)》[协作组](https://github.com/WuWaPedia)** 出品。
 
@@ -16,6 +16,7 @@
 - **逐字校准置信度与 Top-3 候选格网（Character Lattice）**：在 130 张真实游戏截图与 2D PV 基准评测中达到 **79.0% 行召回、59.1% 整行精确匹配、4.2% 命中行 CER、0.0083 字符校准 ECE、99.3% Top-3 召回、100% 负样本拒识**。
 - **Agent 上下文 Token 成本降低 80.6%**：`SKILL.md` 从 `27.6 KB` 精简至 `~4.4 KB`，多数高置信结果仅需核对一张拼图即可定稿，不再反复切网格盲猜。
 - **本地推理提速 2.43×**：针对 Windows/桌面 CPU 优化 RapidOCR 线程与懒加载，常规截图热启动单图耗时约 `0.7–2.6s`。
+- **竖排灯牌自动识别与多行段落拆行**：自动聚合竖排碎框并三向评分（正立竖排字列 / ±90° 旋转竖字），提供 `--split-paragraphs auto|on|off` 自动拆分多行密集段落，并对 `<14px` 极小字启用双三次插值 + 限幅锐化矫正。
 - **完整保留 v1 正向生成与降级兼容**：支持 `wuwa_font.py encode`（PNG/SVG）、`verify`、离线转换器 HTML、字体包与对照表；若环境暂未安装 ONNX 依赖，可无缝回退至模板匹配。
 
 ---

@@ -10,7 +10,7 @@ CLI:
   python src/route2_ocr.py decode <IMAGE> --out <OUT_DIR>
       [--models-dir models] [--font auto|ID] [--font-vote auto|off]
       [--detect auto|ocr|none] [--filter-ui auto|off]
-      [--micro-text auto|on|off] [--save-debug]
+      [--micro-text auto|on|off] [--split-paragraphs auto|on|off] [--save-debug]
 """
 from __future__ import annotations
 
@@ -1513,6 +1513,12 @@ def _filter_neural_line_noise(
             return False, "low_wuwa_prob"
         if mp < CLUTTER_MIN_MEAN_PROB_AUTO:
             return False, "low_mean_prob"
+        # Trying three orientations can inflate confidence on HUD icons.
+        # Require at least two characters and the usual short-line evidence.
+        if ln.get("vertical_mode") and (n < 2 or mp < 0.78 or fp < 0.50):
+            return False, "vertical_clutter"
+        if micro_ui_rescue and n <= 3 and max(bbox[2:]) <= 24 and mp < 0.78:
+            return False, "micro_ui_clutter"
         # A faster detector can reach more HUD icons within the tiled time budget.
         # Without neighboring glyphs, require the usual OK font confidence there.
         min_single_font = LINE_OK_FONT_PROB if micro_ui_rescue else 0.65
@@ -1578,56 +1584,245 @@ def _suppress_nested_lines(
 
 
 # ----------------------------------------------------------------------------
-# Helper for `--detect none` / Whole-Image Candidate Creation
+# Portrait signs and multi-line boxes
 # ----------------------------------------------------------------------------
+def _active_bands(active: np.ndarray) -> List[Tuple[int, int]]:
+    edges = np.flatnonzero(np.diff(np.r_[0, active.astype(np.int8), 0]))
+    return [(int(a), int(b)) for a, b in edges.reshape(-1, 2)]
+
+
+def repack_vertical_stacked_pil(pil: Image.Image) -> Optional[Tuple[Image.Image, int]]:
+    """Read upright glyphs top to bottom, preserving their natural aspect."""
+    w, h = pil.size
+    if w < 4 or h < 8:
+        return None
+    bezel = int(0.12 * w) if w >= 24 else 0
+    gray = np.asarray(pil.convert("L"), np.float32)[:, bezel:w - bezel]
+    roi_w = gray.shape[1]
+    # Suppress screen texture and retain only the higher-contrast polarity,
+    # so dark bezel pixels don't join adjacent neon letters.
+    gray = cv2.GaussianBlur(gray, (0, 0), min(2.0, roi_w / 48.0))
+    delta = gray - np.median(gray)
+    lo, hi = np.percentile(delta, [1, 99])
+    mask = (delta if hi >= -lo else -delta) >= max(5, np.percentile(np.abs(delta), 86))
+    density = cv2.GaussianBlur(mask.mean(axis=1), (1, 5), 0).ravel()
+    bands = []
+
+    def split_band(y0: int, y1: int) -> None:
+        height = y1 - y0
+        if height > 1.55 * roi_w:
+            margin = max(1, int(0.22 * height))
+            valley = density[y0 + margin:y1 - margin]
+            cut = y0 + margin + int(np.argmin(valley))
+            split_band(y0, cut)
+            split_band(cut, y1)
+        elif height >= max(3, 0.22 * roi_w):
+            bands.append((y0, y1))
+
+    for a, b in _active_bands(density >= 0.018):
+        split_band(a, b)
+    if len(bands) < 2:
+        return None
+
+    rgb = np.asarray(pil.convert("RGB"))
+    cell_h, pad_x = 64, 12
+    cells = []
+    for y0, y1 in bands:
+        xs = np.flatnonzero(mask[y0:y1].mean(axis=0) > 0.04)
+        if not len(xs):
+            continue
+        x0, x1 = max(0, bezel + xs[0] - 4), min(w, bezel + xs[-1] + 5)
+        glyph = rgb[max(0, y0 - 4):y1 + 4, x0:x1]
+        cell_w = max(1, round(cell_h * glyph.shape[1] / glyph.shape[0]))
+        interp = cv2.INTER_AREA if glyph.shape[0] > cell_h else cv2.INTER_CUBIC
+        cells.append(cv2.resize(glyph, (cell_w, cell_h), interpolation=interp))
+    if len(cells) < 2:
+        return None
+    border = np.concatenate((rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]))
+    bg = tuple(int(v) for v in np.median(border, axis=0))
+    width = pad_x + sum(cell.shape[1] + pad_x for cell in cells)
+    canvas = Image.new("RGB", (width, cell_h + 16), bg)
+    x = pad_x
+    for cell in cells:
+        canvas.paste(Image.fromarray(cell), (x, 8))
+        x += cell.shape[1] + pad_x
+    return canvas, len(cells)
+
+
+def _select_vertical_orientation(
+    item: Dict[str, Any], registry: Route2ModelRegistry, forced_font: Optional[str],
+) -> None:
+    """Score each reading direction once. Never flip a hypothesis by 180°."""
+    pil = item["crop_pil"]
+    views = []
+    packed = repack_vertical_stacked_pil(pil)
+    if packed:
+        views.append(("stacked", packed[0]))
+    views.extend([("rot90_cw", pil.transpose(Image.Transpose.ROTATE_270)),
+                  ("rot90_ccw", pil.transpose(Image.Transpose.ROTATE_90))])
+    probs = run_font_router_batch(registry, [im for _, im in views])
+    best_score = -1.0
+    for index, (mode, view) in enumerate(views):
+        row = probs[index] if probs else {}
+        wp = 1.0 - row.get("normal_ui", 0.0) - row.get("pseudo_ood", 0.0)
+        fid = forced_font or (max(ls.WUWA_FONT_IDS, key=lambda f: row.get(f, 0.0)) if row else None)
+        rec = _run_rec_onnx_auto_width(registry, fid, view) if fid and registry.has_recognizer(fid) else None
+        mp = rec["ctc"].mean_char_prob if rec and rec["ctc"].text.strip() else 0.0
+        score = 0.45 * wp + 0.55 * mp
+        if score > best_score:
+            best_score = score
+            item.update(vertical_mode=mode, crop_pil=view, vertical_rec={fid: rec}, vertical_probs=row)
+
+
+def split_horizontal_paragraph_pil(
+    pil: Image.Image, *, relaxed: bool = False,
+) -> List[Tuple[Image.Image, Tuple[float, float]]]:
+    """Return strips with half-open fractional y ranges. Keep uncertain crops intact."""
+    w, h = pil.size
+    whole = [(pil, (0.0, 1.0))]
+    if h < (28 if relaxed else 40) or w < (1.0 if relaxed else 1.2) * h:
+        return whole
+
+    # Ignore thin selection frames. Estimate the background from quiet rows
+    # and use row density to avoid mistaking isolated bright pixels for text.
+    edge = max(1, int(0.02 * w))
+    gray = np.asarray(pil.convert("L"))[:, edge:w - edge]
+    dev = cv2.absdiff(gray, int(np.median(gray)))
+    k = int(0.95 * (dev.shape[1] - 1))
+    p95 = np.partition(dev, k, axis=1)[:, k]
+    base, high = np.percentile(p95, [15, 90])
+    if high - base < 8:
+        return whole
+    ink = dev > base + 0.40 * (high - base)
+    density = cv2.GaussianBlur(ink.mean(axis=1), (1, 3), 0).ravel()
+    density[:max(2, h // 32)] = density[-max(2, h // 32):] = 0
+    peak = np.percentile(density, 94)
+    if peak < 0.06:
+        return whole
+    bands = [(a, b) for a, b in _active_bands(density >= peak * 0.18)
+             if b - a >= max(4, h * 0.035)]
+    if not 2 <= len(bands) <= 12:
+        return whole
+    heights = [b - a for a, b in bands]
+    if max(heights) > 2.0 * min(heights):
+        return whole
+    for a, b in bands:
+        xs = np.flatnonzero(ink[a:b].mean(axis=0) >= 0.15)
+        if not len(xs) or xs[-1] - xs[0] + 1 < (2.0 if relaxed else 3.0) * (b - a):
+            return whole
+        # A border or a single continuous rule isn't a row of glyphs.
+        if np.max(density[a:b]) < 0.35 * peak or np.mean(density[a:b]) > 0.85:
+            return whole
+    for (a, b), (c, d) in zip(bands, bands[1:]):
+        local_peak = min(density[a:b].max(), density[c:d].max())
+        if c - b < max(2, min(heights) * 0.18) or density[b:c].min() >= 0.25 * local_peak:
+            return whole
+
+    result = []
+    for i, (a, b) in enumerate(bands):
+        pad = max(2, round(0.22 * (b - a)))
+        y0 = max((bands[i - 1][1] + a) // 2 if i else 0, a - pad)
+        y1 = min((b + bands[i + 1][0]) // 2 if i + 1 < len(bands) else h, b + pad)
+        result.append((pil.crop((0, y0, w, y1)), (y0 / h, y1 / h)))
+    return result
+
+
+def _split_paragraph_candidates(items: List[Dict[str, Any]], mode: str) -> List[Dict[str, Any]]:
+    if mode == "off":
+        return items
+    result = []
+    for item in items:
+        pil = item["crop_pil"]
+        if item["raw_h"] < (28 if mode == "on" else 40) or item["raw_w"] < item["raw_h"]:
+            result.append(item)
+            continue
+        parts = split_horizontal_paragraph_pil(pil, relaxed=mode == "on")
+        if len(parts) == 1:
+            result.append(item)
+            continue
+        for strip, (start, end) in parts:
+            y0, y1 = round(start * pil.height), round(end * pil.height)
+            quad = r1.map_strip_box_to_orig_quad(
+                item["M_inv"], 0, y0, pil.width - 1, y1 - 1, pil.width, pil.height
+            )
+            _, _, raw_w, raw_h = r1.quad_axes(quad)
+            if raw_h < 14.0:
+                # Manual micro paragraphs bypass the detector's strip upscaling.
+                scale = min(4.0, r1.TARGET_MIN_STRIP_H / strip.height, r1.MICRO_TEXT_MAX_OUT_W / strip.width)
+                if scale > 1:
+                    rgb = cv2.resize(np.asarray(strip), None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+                    strip = Image.fromarray(r1._sharpen_micro_text(rgb))
+            dst = r1._bbox_to_quad([0, 0, strip.width - 1, strip.height - 1])
+            result.append(dict(
+                quad=quad, padded_quad=quad, crop_pil=strip, raw_w=raw_w, raw_h=raw_h,
+                M=cv2.getPerspectiveTransform(quad, dst), M_inv=cv2.getPerspectiveTransform(dst, quad),
+                rec_text="", rec_score=0.0, rec_rot180=False, paragraph_row=True,
+            ))
+    return result
+
+
 def _whole_image_to_candidates(pil: Image.Image, img_bgr: np.ndarray) -> List[Dict[str, Any]]:
-    import wuwa_font as wf
-
     W, H = pil.size
-    ink, info = wf.ink_mask_from_image(pil, roi=None, prep="flat")
-    lines = wf.find_lines(ink > 0.30) if not info.get("complex_bg", False) else []
-    out: List[Dict[str, Any]] = []
-    if lines and len(lines) <= 12:
-        for ln in lines:
-            pad = 8
-            x0 = max(0, ln["x0"] - pad)
-            y0 = max(0, ln["y0"] - pad)
-            x1 = min(W - 1, ln["x1"] + pad)
-            y1 = min(H - 1, ln["y1"] + pad)
-            q = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=np.float32)
-            crop_pil = pil.crop((x0, y0, x1 + 1, y1 + 1))
-            crop_bgr = img_bgr[y0:y1 + 1, x0:x1 + 1].copy()
-            out.append({
-                "quad": q,
-                "padded_quad": q,
-                "crop_pil": crop_pil,
-                "crop_bgr": crop_bgr,
-                "M": np.eye(3, dtype=np.float32),
-                "M_inv": np.eye(3, dtype=np.float32),
-                "scale": 1.0,
-                "raw_w": float(x1 - x0 + 1),
-                "raw_h": float(y1 - y0 + 1),
-                "rec_text": "",
-                "rec_score": 0.0,
-                "rec_rot180": False,
-            })
-        return out
+    lines = []
+    if H <= 1.45 * W:
+        import wuwa_font as wf
 
-    q = np.array([[0.0, 0.0], [W - 1.0, 0.0], [W - 1.0, H - 1.0], [0.0, H - 1.0]], dtype=np.float32)
+        ink, info = wf.ink_mask_from_image(pil, roi=None, prep="flat")
+        lines = wf.find_lines(ink > 0.30) if not info.get("complex_bg", False) else []
+    # Legacy single-line trim only. All multi-row boxes share the same
+    # paragraph policy, including explicit --split-paragraphs off.
+    x0, y0, x1, y1 = 0, 0, W - 1, H - 1
+    if len(lines) == 1:
+        ln = lines[0]
+        x0, y0 = max(0, ln["x0"] - 8), max(0, ln["y0"] - 8)
+        x1, y1 = min(W - 1, ln["x1"] + 8), min(H - 1, ln["y1"] + 8)
+    q = r1._bbox_to_quad([x0, y0, x1 - x0, y1 - y0])
     return [{
         "quad": q,
         "padded_quad": q,
-        "crop_pil": pil.copy(),
-        "crop_bgr": img_bgr.copy(),
-        "M": np.eye(3, dtype=np.float32),
-        "M_inv": np.eye(3, dtype=np.float32),
+        "crop_pil": pil.crop((x0, y0, x1 + 1, y1 + 1)),
+        "crop_bgr": img_bgr[y0:y1 + 1, x0:x1 + 1].copy(),
+        "M": np.array([[1, 0, -x0], [0, 1, -y0], [0, 0, 1]], np.float32),
+        "M_inv": np.array([[1, 0, x0], [0, 1, y0], [0, 0, 1]], np.float32),
         "scale": 1.0,
-        "raw_w": float(W),
-        "raw_h": float(H),
+        "raw_w": float(x1 - x0 + 1),
+        "raw_h": float(y1 - y0 + 1),
         "rec_text": "",
         "rec_score": 0.0,
         "rec_rot180": False,
     }]
+
+
+def _sideways_sign_probe(
+    pil: Image.Image, img_bgr: np.ndarray, quads: List[np.ndarray],
+    registry: Route2ModelRegistry, forced_font: Optional[str],
+) -> Optional[Dict[str, Any]]:
+    """Check an independent sideways reading when DBNet found mixed fragments.
+
+    A sideways line can include broad, short glyphs. Never merge those boxes
+    into a stack. Require a column of compact fragments and a confident
+    whole-image quarter turn before replacing the individual detections.
+    """
+    w, h = pil.size
+    compact = []
+    for q in quads:
+        _, _, bw, bh = r1.quad_to_bbox(q, w, h)
+        if bw <= 1.8 * bh:
+            compact.append(q)
+    if len(compact) == len(quads) or not r1._is_single_glyph_column(compact, w, h):
+        return None
+    item = _whole_image_to_candidates(pil, img_bgr)[0]
+    _select_vertical_orientation(item, registry, forced_font)
+    if item["vertical_mode"] == "stacked":
+        return None
+    fid, rec = next(iter(item["vertical_rec"].items()))
+    if not rec or rec["ctc"].mean_char_prob < LINE_OK_MEAN_PROB:
+        return None
+    if not forced_font and item["vertical_probs"].get(fid, 0) < LINE_OK_FONT_PROB:
+        return None
+    if len(rec["ctc"].text.replace(" ", "")) < 3:
+        return None
+    return item
 
 
 # ----------------------------------------------------------------------------
@@ -1665,20 +1860,36 @@ def _decode_candidates_stage4(
     deshear_stage4a_queue: List[Tuple[Dict[str, Any], Dict[str, float], Dict[str, Any]]] = []
     router_available = registry.has_router()
 
+    # Keep the single original router batch for horizontal strips. A portrait
+    # candidate already has both router and specialist outputs from scoring.
+    horizontal = []
+    for item in cand_items:
+        if item["raw_h"] <= 1.45 * item["raw_w"]:
+            horizontal.append(item["crop_pil"])
+            continue
+        if "vertical_mode" in item:
+            continue
+        t_v = time.perf_counter()
+        _select_vertical_orientation(item, registry, forced_font)
+        t_decode += (time.perf_counter() - t_v) * 1000.0
+
+    routed_list = None
+    if router_available and (forced_font is None or filter_ui_mode == "auto"):
+        t_r0 = time.perf_counter()
+        routed_list = run_font_router_batch(registry, horizontal) if horizontal else []
+        if len(horizontal) != len(cand_items):
+            rows = iter(routed_list or [])
+            routed_list = [it["vertical_probs"] if "vertical_mode" in it else next(rows) for it in cand_items]
+        t_route += (time.perf_counter() - t_r0) * 1000.0
+
     # ---- Stage 4a: Font Routing & Router OOD/UI Gating ----
     if forced_font is not None:
-        routed_list_forced = None
-        if router_available and filter_ui_mode == "auto":
-            t_r0 = time.perf_counter()
-            routed_list_forced = run_font_router_batch(registry, [it["crop_pil"] for it in cand_items])
-            t_route += (time.perf_counter() - t_r0) * 1000.0
-
         locked_probs = {fid: (1.0 if fid == forced_font else 0.0) for fid in ls.WUWA_FONT_IDS}
         locked_probs["normal_ui"] = 0.0
         locked_probs["pseudo_ood"] = 0.0
         for idx_c, it in enumerate(cand_items):
-            if routed_list_forced is not None:
-                rprobs = routed_list_forced[idx_c]
+            if routed_list is not None:
+                rprobs = routed_list[idx_c]
                 p_ui = float(rprobs.get("normal_ui", 0.0))
                 p_ood = float(rprobs.get("pseudo_ood", 0.0))
                 wp = max(0.0, min(1.0, 1.0 - p_ui - p_ood))
@@ -1711,9 +1922,6 @@ def _decode_candidates_stage4(
                 it["wuwa_prob"] = 1.0
             surviving_items.append(it)
     elif router_available:
-        t_r0 = time.perf_counter()
-        routed_list = run_font_router_batch(registry, [it["crop_pil"] for it in cand_items])
-        t_route += (time.perf_counter() - t_r0) * 1000.0
         for it, rprobs in zip(cand_items, routed_list or []):
             p_ui = float(rprobs.get("normal_ui", 0.0))
             p_ood = float(rprobs.get("pseudo_ood", 0.0))
@@ -1742,6 +1950,7 @@ def _decode_candidates_stage4(
                 # Only try deshear Stage 4a rescue on borderline low-wuwa strips (NOT hard pseudo_ood >= 0.72)
                 if (
                     p_ood < ROUTER_OOD_DROP_THRESH
+                    and "vertical_mode" not in it
                     and p_ui < 0.50
                     and sh_c > 0
                     and raw_h_c >= DESHEAR_MIN_RAW_H
@@ -1829,7 +2038,10 @@ def _decode_candidates_stage4(
         best_choice: Optional[Tuple[float, List[Dict[str, Any]]]] = None
         for fid, rprob in target_fonts:
             if registry.has_recognizer(fid):
-                rec_out = run_rec_onnx_with_rot180(registry, fid, item["crop_pil"], allow_rot180=True)
+                if "vertical_mode" in item:
+                    rec_out = item["vertical_rec"].get(fid) or _run_rec_onnx_auto_width(registry, fid, item["crop_pil"])
+                else:
+                    rec_out = run_rec_onnx_with_rot180(registry, fid, item["crop_pil"], allow_rot180=True)
                 if rec_out is None:
                     continue
                 rec_line = _build_neural_line_record(
@@ -1863,7 +2075,8 @@ def _decode_candidates_stage4(
         # Low-confidence extreme-shear deshear TTA rescue (never hurts clean upright lines)
         sw_i, sh_i = item["crop_pil"].size
         raw_h_i = float(item.get("raw_h", sh_i))
-        if sh_i > 0 and raw_h_i >= DESHEAR_MIN_RAW_H and (float(sw_i) / float(sh_i)) >= DESHEAR_MIN_ASPECT:
+        if ("vertical_mode" not in item and sh_i > 0 and raw_h_i >= DESHEAR_MIN_RAW_H
+                and (float(sw_i) / float(sh_i)) >= DESHEAR_MIN_ASPECT):
             orig_ln = (
                 best_choice[1][0]
                 if (best_choice is not None and len(best_choice[1]) == 1 and best_choice[1][0].get("rec_backend") == "onnx")
@@ -1908,6 +2121,9 @@ def _decode_candidates_stage4(
             })
         else:
             for cand_ln in best_choice[1]:
+                if "vertical_mode" in item:
+                    cand_ln["vertical_mode"] = item["vertical_mode"]
+                    cand_ln["notes"].append("vertical_mode=" + item["vertical_mode"])
                 _accept_or_filter_line(cand_ln)
 
     # ---- Stage 4b-bis: Deshear TTA rescue for multi-char strips with borderline low wuwa_prob ----
@@ -1967,6 +2183,7 @@ def decode_route2(
     font_vote_mode: str = "auto",
     micro_text_mode: str = "auto",
     save_debug: bool = False,
+    split_paragraphs: str = "auto",
 ) -> Dict[str, Any]:
     t_start = time.perf_counter()
     t_detect = 0.0
@@ -2043,6 +2260,7 @@ def decode_route2(
             max_scale=r1.MICRO_TEXT_MAX_SCALE,
             max_out_w=r1.MICRO_TEXT_MAX_OUT_W,
             ui_retry_max_aspect=ui_retry_max_aspect,
+            preserve_portrait=True,
             merge_collinear=False,  # already merged across tile boundaries in rescue_micro_text_tiled
         )
         t_rectify += dt_r
@@ -2069,6 +2287,7 @@ def decode_route2(
             single_line_banner_only=False,
             enable_low_contrast_rescue=True,
             ui_retry_max_aspect=ui_retry_max_aspect,
+            preserve_portrait=True,
         )
         cand_items = ext["cand_items"]
         raw_quads_all = list(ext.get("raw_quads") or [])
@@ -2089,8 +2308,19 @@ def decode_route2(
         if detect_mode == "auto" and raw_boxes_count == 0 and not cand_items:
             cand_items = _whole_image_to_candidates(pil, img_bgr)
             fallback_used = True
+        elif detect_mode == "auto" and H > 1.45 * W and len(raw_quads_all) >= 3:
+            t_probe = time.perf_counter()
+            sideways = _sideways_sign_probe(pil, img_bgr, raw_quads_all, registry, forced_font)
+            t_decode += (time.perf_counter() - t_probe) * 1000.0
+            if sideways is not None:
+                cand_items = [sideways]
+                rescue_pass = "sideways_sign"
 
+    t_split = time.perf_counter()
+    cand_items = _split_paragraph_candidates(cand_items, split_paragraphs)
+    t_rectify += (time.perf_counter() - t_split) * 1000.0
     candidate_boxes_count = len(cand_items)
+    paragraph_rows = [it for it in cand_items if it.get("paragraph_row")]
 
     # ---- Stage 4: Font Routing + Specialist ONNX Recognition (+ Long-Line Stitching + Deshear TTA) ----
     if cand_items:
@@ -2121,6 +2351,10 @@ def decode_route2(
     ):
         micro_cands = _run_micro_text_extraction()
         if micro_cands:
+            t_split = time.perf_counter()
+            micro_cands = _split_paragraph_candidates(micro_cands, split_paragraphs)
+            t_rectify += (time.perf_counter() - t_split) * 1000.0
+            paragraph_rows.extend(it for it in micro_cands if it.get("paragraph_row"))
             candidate_boxes_count += len(micro_cands)
             m_kept, m_ui, m_drop, dt_rt2, dt_dc2 = _decode_candidates_stage4(
                 cand_items=micro_cands,
@@ -2173,7 +2407,9 @@ def decode_route2(
 
     # ---- Write Artifacts ----
     overlay_path = os.path.abspath(os.path.join(out_dir, "overlay.png"))
-    r1.write_route1_overlay(pil, kept_lines, ui_filtered_boxes, overlay_path)
+    # Outline split rows even if the router or CTC rejected them. The green,
+    # orange and red accepted-line annotations are drawn on top.
+    r1.write_route1_overlay(pil, kept_lines, ui_filtered_boxes + paragraph_rows, overlay_path)
     all_lines_path, needs_review_path = write_route2_line_and_review_artifacts(
         kept_lines, out_dir
     )
@@ -2202,6 +2438,8 @@ def decode_route2(
             "raw_text": ln["raw_text"],
             "status": ln["status"],
             "notes": ln["notes"],
+            "mean_char_prob": round(float(ln["mean_char_prob"]), 6),
+            **({"vertical_mode": ln["vertical_mode"]} if "vertical_mode" in ln else {}),
             "cells": ln["cells"],
             "chars": ln["chars"],
             "prep_used": ln["prep_used"],
@@ -2238,6 +2476,11 @@ def decode_route2(
             "rescue_pass": rescue_pass,
             "merged_fragments": merged_count,
             "micro_text_mode": micro_text_mode,
+            "split_paragraphs": split_paragraphs,
+            "paragraph_rows": [
+                {"bbox": r1.quad_to_bbox(it["quad"], W, H), "quad": it["quad"].tolist()}
+                for it in paragraph_rows
+            ],
             "micro_text_triggered": micro_text_triggered,
         },
         "overall_status": overall_status,
@@ -2334,6 +2577,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Multi-scale 2x tiled micro-text rescue: auto (only if 0 lines kept), on (always), off (default: auto)",
     )
     p_dec.add_argument(
+        "--split-paragraphs",
+        choices=["auto", "on", "off"],
+        default="auto",
+        help="Split clear horizontal text rows before CTC (on allows shorter rows, off disables splitting)",
+    )
+    p_dec.add_argument(
         "--save-debug",
         action="store_true",
         help="Save rectified candidate crops and dropped_boxes.json under <out>/debug/",
@@ -2369,6 +2618,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         font=args.font,
         font_vote_mode=args.font_vote,
         micro_text_mode=args.micro_text,
+        split_paragraphs=args.split_paragraphs,
         save_debug=args.save_debug,
     )
     print_route2_summary(report, out_dir)

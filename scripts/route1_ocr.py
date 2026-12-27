@@ -297,6 +297,13 @@ def _bbox_to_quad(bbox: List[int]) -> np.ndarray:
     )
 
 
+def _sharpen_micro_text(bgr: np.ndarray) -> np.ndarray:
+    """Mild unsharp mask bounded by the original 3x3 neighbourhood."""
+    blur = cv2.GaussianBlur(bgr, (0, 0), 0.8)
+    sharp = cv2.addWeighted(bgr, 1.40, blur, -0.40, 0)
+    return cv2.max(cv2.erode(bgr, None), cv2.min(cv2.dilate(bgr, None), sharp))
+
+
 def pad_and_rectify_quad(
     img_bgr: np.ndarray,
     quad: np.ndarray,
@@ -308,12 +315,19 @@ def pad_and_rectify_quad(
     min_raw_area: float = MIN_RAW_BOX_AREA,
     max_scale: float = 4.0,
     max_out_w: int = 4096,
+    preserve_portrait: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """
     Stage 2: Expand quad slightly along its local axes before perspective warp
     so glyphs never touch crop edges and upstream's 2px border-median estimator
     sees clean background. Uses BORDER_REPLICATE and smooth upscaling for small text.
     """
+    # order_quad_points normally makes the long edge the reading axis. Undo
+    # that choice for steep signs before deciding which dimension to scale.
+    if preserve_portrait:
+        dx, dy = quad[1] - quad[0]
+        if abs(dy) > 2 * abs(dx) and np.hypot(dx, dy) > 1.45 * np.linalg.norm(quad[2] - quad[1]):
+            quad = np.roll(quad, 1 if dy > 0 else -1, axis=0)
     tl, tr, br, bl = quad.astype(np.float32)
 
     u_top = tr - tl
@@ -337,8 +351,13 @@ def pad_and_rectify_quad(
     v_right_n = v_right / max(h_right, 1e-6)
 
     avg_h = 0.5 * (h_left + h_right)
+    portrait = preserve_portrait and raw_h > 1.45 * raw_w
+    if portrait:
+        avg_h = 0.5 * (w_top + w_bot)
     pad_y = float(np.clip(pad_y_frac * avg_h, 2.0, pad_y_max))
     pad_x = float(np.clip(pad_x_frac * avg_h, 3.0, pad_x_max))
+    if portrait:
+        pad_x, pad_y = pad_y, pad_x
 
     p_tl = tl - pad_x * u_top_n - pad_y * v_left_n
     p_tr = tr + pad_x * u_top_n - pad_y * v_right_n
@@ -351,7 +370,10 @@ def pad_and_rectify_quad(
 
     # Smooth scaling so small game text reaches ~52px glyph height and huge closeups stay fast
     min_h_denom = 8.0 if min_raw_side >= MIN_RAW_BOX_SIDE else max(4.5, min_raw_side)
-    if avg_h < TARGET_MIN_STRIP_H:
+    if portrait:
+        scale = min(float(np.clip(pw, 48, 160)) / pw, 2048.0 / ph)
+        interp = cv2.INTER_CUBIC if scale >= 1 else cv2.INTER_AREA
+    elif avg_h < TARGET_MIN_STRIP_H:
         scale = min(max_scale, TARGET_MIN_STRIP_H / max(min_h_denom, avg_h))
         interp = cv2.INTER_CUBIC
     elif avg_h > TARGET_MAX_STRIP_H:
@@ -382,6 +404,8 @@ def pad_and_rectify_quad(
         flags=interp,
         borderMode=cv2.BORDER_REPLICATE,
     )
+    if raw_h < 14.0 and scale > 1.0:
+        crop_bgr = _sharpen_micro_text(crop_bgr)
     crop_rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
     return {
         "quad": quad,
@@ -2323,6 +2347,7 @@ def rectify_and_filter_quads(
     max_out_w: int = 4096,
     merge_collinear: bool = True,
     ui_retry_max_aspect: float = 10.0,
+    preserve_portrait: bool = False,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int, float, float]:
     """
     Rectify raw quads, run batch RapidOCR UI pre-filtering (CJK & obvious English),
@@ -2347,6 +2372,7 @@ def rectify_and_filter_quads(
             min_raw_area=min_raw_area,
             max_scale=max_scale,
             max_out_w=max_out_w,
+            preserve_portrait=preserve_portrait,
         )
         if r is not None:
             rect_items.append(r)
@@ -2356,10 +2382,20 @@ def rectify_and_filter_quads(
         return [], [], 0, t_rectify, t_ui_filter
 
     t2 = time.perf_counter()
+    # Paddle's horizontal recognizer cannot assess a vertical crop before
+    # orientation selection. Leave those to Route 2's neural UI gate.
+    ui_items = rect_items
+    if preserve_portrait:
+        ui_items = []
+        for r in rect_items:
+            if r["raw_h"] > 1.45 * r["raw_w"]:
+                r.update(rec_text="", rec_score=0.0, rec_rot180=False)
+            else:
+                ui_items.append(r)
     recs = run_rapid_rec_batch(
-        ocr, [r["crop_bgr"] for r in rect_items], ui_retry_max_aspect=ui_retry_max_aspect
+        ocr, [r["crop_bgr"] for r in ui_items], ui_retry_max_aspect=ui_retry_max_aspect
     )
-    for r, (rtxt, rsc, rrot) in zip(rect_items, recs):
+    for r, (rtxt, rsc, rrot) in zip(ui_items, recs):
         r["rec_text"] = rtxt
         r["rec_score"] = rsc
         r["rec_rot180"] = rrot
@@ -2418,6 +2454,7 @@ def rectify_and_filter_quads(
                     min_raw_area=min_raw_area,
                     max_scale=max_scale,
                     max_out_w=max_out_w,
+                    preserve_portrait=preserve_portrait,
                 )
                 if nr is not None:
                     nr["needs_rec"] = True
@@ -2439,6 +2476,27 @@ def rectify_and_filter_quads(
     return final_items, local_ui, merged_count, t_rectify, t_ui_filter
 
 
+def _is_single_glyph_column(quads: List[np.ndarray], w: int, h: int) -> bool:
+    """Only collapse a standalone sign, never a page of horizontal lines."""
+    if h <= 1.45 * w or len(quads) < 3:
+        return False
+    boxes = np.array([quad_to_bbox(q, w, h) for q in quads])
+    if np.any(boxes[:, 2] > 1.8 * boxes[:, 3]):
+        return False
+    # Ignore tiny punctuation or duplicate fragments of a larger glyph.
+    boxes = boxes[boxes[:, 2] >= 0.5 * np.median(boxes[:, 2])]
+    if len(boxes) < 3:
+        return False
+    x, y, bw, bh = boxes.T
+    mid = np.median(bw)
+    return bool(
+        mid >= 0.18 * w and bw.max() <= 1.75 * mid and bh.max() <= 2.6 * mid
+        and np.ptp(x + 0.5 * bw) <= 0.85 * mid
+        and (y + bh).max() - y.min() >= 0.60 * h
+        and np.count_nonzero(np.diff(np.sort(y + 0.5 * bh)) >= 0.50 * mid) >= 2
+    )
+
+
 def extract_candidates(
     pil: Image.Image,
     img_bgr: np.ndarray,
@@ -2450,6 +2508,7 @@ def extract_candidates(
     single_line_banner_only: bool = False,
     enable_low_contrast_rescue: bool = False,
     ui_retry_max_aspect: float = 10.0,
+    preserve_portrait: bool = False,
 ) -> Dict[str, Any]:
     """
     Run Stage 1 (RapidOCR detection + CLAHE/invert rescue + collinear merging +
@@ -2472,6 +2531,11 @@ def extract_candidates(
     raw_quads, rescue_pass = detect_text_quads(ocr, img_bgr)
     t_detect += (time.perf_counter() - t0) * 1000.0
     raw_boxes_count = len(raw_quads)
+    if preserve_portrait and _is_single_glyph_column(raw_quads, W, H):
+        # Use the entire sign, since the detector may only see parts of glyphs.
+        merged_count = raw_boxes_count - 1
+        raw_quads = [_bbox_to_quad([0, 0, W - 1, H - 1])]
+        rescue_pass = "vertical_column"
 
     def _process_raw_quads(quads_in: List[np.ndarray]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         nonlocal t_rectify, t_ui_filter, merged_count
@@ -2487,6 +2551,7 @@ def extract_candidates(
             pad_x_max=pad_x_max,
             pad_y_max=pad_y_max,
             ui_retry_max_aspect=ui_retry_max_aspect,
+            preserve_portrait=preserve_portrait,
         )
         t_rectify += dt_r
         t_ui_filter += dt_u
